@@ -13,8 +13,5 @@ spring:
     hibernate:
       # Flyway owns the schema. Hibernate only checks that the entities match it.
       ddl-auto: validate
-  flyway:
-    # No migrations exist until later tasks; this lets the app start without them.
-    fail-on-missing-locations: false
   kafka:
     bootstrap-servers: localhost:9092

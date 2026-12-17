@@ -160,7 +160,7 @@ docker compose exec postgres psql -U app -l          # lists orders, inventory
   - Partial index on `outbox(id) WHERE published_at IS NULL`.
 - JPA entities `Order` and `OutboxEvent`, and repositories for both.
 - `OrderCreatedEvent` record, serialized with Jackson 3's `JsonMapper` (package `tools.jackson.databind`, injected by Boot).
-- `OrderService.createOrder(request)`, marked `@Transactional`, which:
+- `OrderService.createOrder(productId, quantity)`, marked `@Transactional`, which takes plain values so the domain doesn't depend on the API classes:
   1. saves `Order` with status `CREATED`
   2. builds `OrderCreatedEvent` with a new `eventId`
   3. saves `OutboxEvent` with `topic=order-events`, `aggregate_id=orderId` and the JSON payload
@@ -171,7 +171,7 @@ docker compose exec postgres psql -U app -l          # lists orders, inventory
 
 **Files**
 - Create: `V1__create_orders_and_outbox.sql`, `domain/*`, `outbox/OutboxEvent.java`, `outbox/OutboxRepository.java`, `event/OrderCreatedEvent.java`, `api/*`
-- Modify: `order-service/pom.xml` (add `spring-boot-starter-validation`)
+- Modify: `order-service/pom.xml` (add `spring-boot-starter-validation`, and `spring-boot-starter-webmvc-test` for `@AutoConfigureMockMvc`), root `pom.xml` (add `maven-failsafe-plugin` so `*IT` tests run during `verify`)
 
 **Acceptance criteria**
 - One `POST` creates exactly one `orders` row and one `outbox` row (with `published_at IS NULL`) whose payload contains the order's ID.
@@ -184,7 +184,7 @@ docker compose exec postgres psql -U app -l          # lists orders, inventory
   - `POST` gives one order and one unpublished outbox row
   - `GET` returns the saved order
   - invalid body returns `400` and both tables stay empty
-- Integration test `OrderAtomicityIT`: make the outbox save fail with `@MockitoSpyBean` (`@SpyBean` was removed in Boot 4) on `OutboxRepository` that throws, then assert that `orders` is empty.
+- Integration test `OrderAtomicityIT`: replace `OutboxRepository` with a `@MockitoBean` whose `save` flushes the pending `orders` INSERT to the database and then throws. Assert that `orders` is empty afterwards. The flush matters: without it Hibernate would never send the INSERT, and the test would pass even without a transaction.
 
 **Verification**
 ```bash
