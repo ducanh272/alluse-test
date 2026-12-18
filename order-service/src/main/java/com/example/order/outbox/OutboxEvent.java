@@ -67,6 +67,18 @@ public class OutboxEvent {
         this.createdAt = Instant.now();
     }
 
+    /** Records a successful send. Hibernate writes the change when the transaction commits. */
+    public void markPublished(Instant publishedAt) {
+        this.publishedAt = publishedAt;
+        this.lastError = null;
+    }
+
+    /** Records a failed send. The row stays unpublished, so the relay tries it again later. */
+    public void recordFailure(String error) {
+        this.attempts++;
+        this.lastError = error;
+    }
+
     public Long getId() {
         return id;
     }

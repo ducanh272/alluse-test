@@ -15,3 +15,21 @@ spring:
       ddl-auto: validate
   kafka:
     bootstrap-servers: localhost:9092
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        "[enable.idempotence]": true
+        # Fail fast when the broker is down: the relay holds outbox row locks while it waits.
+        # delivery.timeout.ms must be >= request.timeout.ms + linger.ms.
+        "[delivery.timeout.ms]": 10000
+        "[request.timeout.ms]": 5000
+        "[max.block.ms]": 5000
+
+outbox:
+  relay:
+    enabled: true
+    fixed-delay: 1000     # ms between the end of one run and the start of the next
+    batch-size: 50
+    send-timeout: 15s     # longer than delivery.timeout.ms, so Kafka reports the real error

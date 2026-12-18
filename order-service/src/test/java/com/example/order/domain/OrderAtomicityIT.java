@@ -18,7 +18,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /** If writing the outbox row fails, the order must not be saved either. */
-@SpringBootTest
+// Relay off: these tests check rows before anything publishes them.
+@SpringBootTest(properties = "outbox.relay.enabled=false")
 @Import(TestcontainersConfiguration.class)
 class OrderAtomicityIT {
 

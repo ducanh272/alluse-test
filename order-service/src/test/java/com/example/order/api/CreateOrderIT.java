@@ -23,7 +23,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest
+// Relay off: these tests check rows before anything publishes them.
+@SpringBootTest(properties = "outbox.relay.enabled=false")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class CreateOrderIT {
