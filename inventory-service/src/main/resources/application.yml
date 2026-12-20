@@ -15,3 +15,19 @@ spring:
       ddl-auto: validate
   kafka:
     bootstrap-servers: localhost:9092
+    consumer:
+      group-id: inventory-service
+      # A new consumer group starts from the oldest message instead of only new ones.
+      auto-offset-reset: earliest
+      # Spring commits the offset itself, after the listener returns (see ack-mode).
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    # Used only to publish failed records to order-events.DLT.
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    listener:
+      # Commit each record's offset as soon as the listener returns, i.e. after
+      # InventoryService's transaction has committed.
+      ack-mode: record
