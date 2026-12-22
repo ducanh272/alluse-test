@@ -2,10 +2,14 @@ package com.example.inventory.config;
 
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.TopicPartition;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.ConsumerRecordRecoverer;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.util.backoff.FixedBackOff;
@@ -16,6 +20,8 @@ public class KafkaConsumerConfig {
 
     public static final String ORDER_EVENTS = "order-events";
     public static final String ORDER_EVENTS_DLT = "order-events.DLT";
+
+    private static final Logger log = LoggerFactory.getLogger(KafkaConsumerConfig.class);
 
     /**
      * What happens when the listener throws. Spring Boot attaches this bean to the
@@ -36,8 +42,15 @@ public class KafkaConsumerConfig {
      */
     @Bean
     DefaultErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> kafkaTemplate) {
-        var recoverer = new DeadLetterPublishingRecoverer(kafkaTemplate,
+        var deadLetterPublisher = new DeadLetterPublishingRecoverer(kafkaTemplate,
                 (record, exception) -> new TopicPartition(ORDER_EVENTS_DLT, record.partition()));
+        // The publisher itself logs nothing, so log each record sent to the DLT.
+        ConsumerRecordRecoverer recoverer = (record, exception) -> {
+            Throwable cause = NestedExceptionUtils.getMostSpecificCause(exception);
+            log.warn("Sending {}-{} offset {} (key {}) to {}: {}", record.topic(), record.partition(),
+                    record.offset(), record.key(), ORDER_EVENTS_DLT, cause.toString());
+            deadLetterPublisher.accept(record, exception);
+        };
         var errorHandler = new DefaultErrorHandler(recoverer, new FixedBackOff(1000L, 3L));
         errorHandler.addNotRetryableExceptions(JacksonException.class, IllegalArgumentException.class);
         return errorHandler;
